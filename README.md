@@ -31,7 +31,7 @@ cd path\to\live-caption-clipboard
 cd path\to\live-caption-clipboard
 .\scripts\run_gui.ps1
 ~~~
-
+![alt text](image.png)
 图形界面里可以：
 
 - 开始读取 Windows 实时字幕

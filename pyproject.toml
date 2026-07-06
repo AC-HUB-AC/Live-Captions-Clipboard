@@ -1,6 +1,6 @@
 [project]
 name = "live-caption-clipboard"
-version = "0.2.21"
+version = "0.2.22"
 description = "Standalone Windows Live Captions question copier."
 requires-python = ">=3.10"
 dependencies = [

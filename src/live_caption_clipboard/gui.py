@@ -45,6 +45,7 @@ TEXT_HINT = (
     "\u63d0\u793a\uff1a\u672c\u9879\u76ee\u8bfb\u53d6 Windows "
     "\u5b9e\u65f6\u5b57\u5e55\u7a97\u53e3\uff0c\u9047\u5230\u95ee\u53e5\u540e\u590d\u5236\u5230\u526a\u8d34\u677f\u3002"
 )
+TEXT_WATERMARK = "\u5236\u4f5c\u8005GitHub\uff1aAC-HUB-AC"
 
 
 class GuiService(Protocol):
@@ -216,7 +217,8 @@ class DesktopGui:
         actions = ttk.Frame(root, padding=(10, 0, 10, 10))
         actions.grid(row=4, column=0, sticky="ew")
         actions.columnconfigure(0, weight=1)
-        ttk.Label(actions, text=TEXT_HINT).grid(row=0, column=0, sticky="e")
+        ttk.Label(actions, text=TEXT_HINT).grid(row=0, column=0, sticky="w")
+        ttk.Label(actions, text=TEXT_WATERMARK, foreground="#666666").grid(row=0, column=1, sticky="e")
 
     def _start(self) -> None:
         self._run_action_async(lambda: self.service.start_capture(), TEXT_STARTING)
