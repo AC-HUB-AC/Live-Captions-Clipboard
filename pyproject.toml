@@ -1,0 +1,21 @@
+[project]
+name = "live-caption-clipboard"
+version = "0.2.21"
+description = "Standalone Windows Live Captions question copier."
+requires-python = ">=3.10"
+dependencies = [
+  "pyperclip>=1.8,<2",
+  "pywinauto>=0.6,<1"
+]
+
+[project.scripts]
+live-caption-clipboard = "live_caption_clipboard.gui_app:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
