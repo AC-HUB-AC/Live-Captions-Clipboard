@@ -1,5 +1,7 @@
 # Live Captions Clipboard
 
+[English](README.en.md) | 中文
+
 这是一个独立的 Windows 桌面程序。它读取 **Windows 实时字幕（Live Captions）** 窗口中的识别文本，持续累积到问句节点，然后把这段文本复制到系统剪贴板。
 
 当前版本不使用 Whisper，也不使用 .NET System.Speech.Recognition。语音识别由 Windows 实时字幕负责，本程序只通过 Windows UI Automation 读取实时字幕窗口里的文字。

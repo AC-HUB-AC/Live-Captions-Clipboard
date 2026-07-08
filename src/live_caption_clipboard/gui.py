@@ -47,6 +47,40 @@ TEXT_HINT = (
 )
 TEXT_WATERMARK = "\u5236\u4f5c\u8005GitHub\uff1aAC-HUB-AC"
 
+EN_TEXT = {
+    "start": "Start",
+    "stop": "Stop",
+    "confirm_mode": "Confirm mode",
+    "auto_mode": "Auto copy",
+    "refresh": "Refresh",
+    "topmost": "Always on top",
+    "send": "Copy",
+    "reject": "Reject",
+    "language_button": "English",
+    "language_button_zh": "\u4e2d\u6587",
+    "status": "Status",
+    "window": "Live Captions window",
+    "error": "Error",
+    "current_caption": "Current live caption",
+    "pending_label": "Caption segments",
+    "running": "Running",
+    "stopped": "Stopped",
+    "pending": "Pending",
+    "empty": "No caption segments yet.",
+    "processing": "Processing...",
+    "starting": "Starting...",
+    "stopping": "Stopping...",
+    "sending": "Copying...",
+    "rejecting": "Rejecting...",
+    "switching": "Switching mode...",
+    "current_clipboard": "Current clipboard",
+    "copied": "Copied",
+    "rejected": "Rejected",
+    "copy_error": "Copy failed",
+    "hint": "Tip: This app reads the Windows Live Captions window and copies text to the clipboard when a question is detected.",
+    "watermark": "Creator GitHub: AC-HUB-AC",
+}
+
 
 class GuiService(Protocol):
     store: object
@@ -109,6 +143,7 @@ class DesktopGui:
         self._refresh_after_id: str | None = None
         self._static_buttons: list[object] = []
         self._segment_buttons: list[object] = []
+        self._language = "zh"
 
     def run(self) -> None:
         _stabilize_windows_ui_scaling()
@@ -139,7 +174,7 @@ class DesktopGui:
 
         toolbar = ttk.Frame(root, padding=10)
         toolbar.grid(row=0, column=0, sticky="ew")
-        toolbar.columnconfigure(5, weight=1)
+        toolbar.columnconfigure(6, weight=1)
 
         self.start_button = ttk.Button(toolbar, text=BTN_START, command=self._start)
         self.start_button.grid(row=0, column=0, padx=(0, 8))
@@ -156,34 +191,41 @@ class DesktopGui:
             command=self._toggle_topmost,
         )
         self.topmost_check.grid(row=0, column=4, padx=(0, 8))
+        self.language_button = ttk.Button(toolbar, text=EN_TEXT["language_button"], command=self._toggle_language)
+        self.language_button.grid(row=0, column=5, padx=(0, 8))
         self._static_buttons = [
             self.start_button,
             self.stop_button,
             self.mode_button,
             self.refresh_button,
             self.topmost_check,
+            self.language_button,
         ]
 
         status = ttk.Frame(root, padding=(10, 0, 10, 8))
         status.grid(row=1, column=0, sticky="ew")
         status.columnconfigure(1, weight=1)
 
-        ttk.Label(status, text=LABEL_STATUS).grid(row=0, column=0, sticky="w", padx=(0, 8))
+        self.status_label = ttk.Label(status, text=LABEL_STATUS)
+        self.status_label.grid(row=0, column=0, sticky="w", padx=(0, 8))
         self.status_var = self.tk.StringVar(value="-")
         ttk.Label(status, textvariable=self.status_var).grid(row=0, column=1, sticky="ew")
 
-        ttk.Label(status, text=LABEL_WINDOW).grid(row=1, column=0, sticky="w", padx=(0, 8))
+        self.window_label = ttk.Label(status, text=LABEL_WINDOW)
+        self.window_label.grid(row=1, column=0, sticky="w", padx=(0, 8))
         self.window_var = self.tk.StringVar(value="-")
         ttk.Label(status, textvariable=self.window_var).grid(row=1, column=1, sticky="ew")
 
-        ttk.Label(status, text=LABEL_ERROR).grid(row=2, column=0, sticky="w", padx=(0, 8))
+        self.error_label = ttk.Label(status, text=LABEL_ERROR)
+        self.error_label.grid(row=2, column=0, sticky="w", padx=(0, 8))
         self.error_var = self.tk.StringVar(value="-")
         ttk.Label(status, textvariable=self.error_var).grid(row=2, column=1, sticky="ew")
 
         preview = ttk.Frame(root, padding=(10, 0, 10, 8))
         preview.grid(row=2, column=0, sticky="ew")
         preview.columnconfigure(0, weight=1)
-        ttk.Label(preview, text=LABEL_CURRENT_CAPTION).grid(row=0, column=0, sticky="w")
+        self.current_caption_label = ttk.Label(preview, text=LABEL_CURRENT_CAPTION)
+        self.current_caption_label.grid(row=0, column=0, sticky="w")
         self.caption_preview = self.tk.Label(
             preview,
             text="-",
@@ -203,7 +245,8 @@ class DesktopGui:
         body.columnconfigure(0, weight=1)
         body.rowconfigure(1, weight=1)
 
-        ttk.Label(body, text=LABEL_PENDING).grid(row=0, column=0, sticky="w")
+        self.segments_label = ttk.Label(body, text=LABEL_PENDING)
+        self.segments_label.grid(row=0, column=0, sticky="w")
         self.canvas = self.tk.Canvas(body, highlightthickness=1, highlightbackground="#b8b8b8")
         self.canvas.grid(row=1, column=0, sticky="nsew")
         scrollbar = ttk.Scrollbar(body, orient="vertical", command=self.canvas.yview)
@@ -217,25 +260,51 @@ class DesktopGui:
         actions = ttk.Frame(root, padding=(10, 0, 10, 10))
         actions.grid(row=4, column=0, sticky="ew")
         actions.columnconfigure(0, weight=1)
-        ttk.Label(actions, text=TEXT_HINT).grid(row=0, column=0, sticky="w")
-        ttk.Label(actions, text=TEXT_WATERMARK, foreground="#666666").grid(row=0, column=1, sticky="e")
+        self.hint_label = ttk.Label(actions, text=TEXT_HINT)
+        self.hint_label.grid(row=0, column=0, sticky="w")
+        self.watermark_label = ttk.Label(actions, text=TEXT_WATERMARK, foreground="#666666")
+        self.watermark_label.grid(row=0, column=1, sticky="e")
+
+    def _txt(self, key: str, zh: str) -> str:
+        if self._language == "en":
+            return EN_TEXT[key]
+        return zh
+
+    def _toggle_language(self) -> None:
+        self._language = "en" if self._language == "zh" else "zh"
+        self._apply_language()
+        self._refresh_once()
+
+    def _apply_language(self) -> None:
+        self.start_button.configure(text=self._txt("start", BTN_START))
+        self.stop_button.configure(text=self._txt("stop", BTN_STOP))
+        self.refresh_button.configure(text=self._txt("refresh", BTN_REFRESH))
+        self.topmost_check.configure(text=self._txt("topmost", BTN_TOPMOST))
+        self.language_button.configure(text=EN_TEXT["language_button_zh"] if self._language == "en" else EN_TEXT["language_button"])
+        self.status_label.configure(text=self._txt("status", LABEL_STATUS))
+        self.window_label.configure(text=self._txt("window", LABEL_WINDOW))
+        self.error_label.configure(text=self._txt("error", LABEL_ERROR))
+        self.current_caption_label.configure(text=self._txt("current_caption", LABEL_CURRENT_CAPTION))
+        self.segments_label.configure(text=self._txt("pending_label", LABEL_PENDING))
+        self.hint_label.configure(text=self._txt("hint", TEXT_HINT))
+        self.watermark_label.configure(text=self._txt("watermark", TEXT_WATERMARK))
 
     def _start(self) -> None:
-        self._run_action_async(lambda: self.service.start_capture(), TEXT_STARTING)
+        self._run_action_async(lambda: self.service.start_capture(), self._txt("starting", TEXT_STARTING))
 
     def _stop(self) -> None:
-        self._run_action_async(lambda: self.service.stop_capture(), TEXT_STOPPING)
+        self._run_action_async(lambda: self.service.stop_capture(), self._txt("stopping", TEXT_STOPPING))
 
     def _toggle_mode(self) -> None:
         status = self.service.status()
         next_mode = "confirm" if status.get("mode") == "auto" else "auto"
-        self._run_action_async(lambda: self.service.set_mode(next_mode), TEXT_SWITCHING)
+        self._run_action_async(lambda: self.service.set_mode(next_mode), self._txt("switching", TEXT_SWITCHING))
 
     def _approve(self, segment_id: str) -> None:
-        self._run_action_async(lambda: self.service.approve_segment(segment_id), TEXT_SENDING)
+        self._run_action_async(lambda: self.service.approve_segment(segment_id), self._txt("sending", TEXT_SENDING))
 
     def _reject(self, segment_id: str) -> None:
-        self._run_action_async(lambda: self.service.reject_segment(segment_id), TEXT_REJECTING)
+        self._run_action_async(lambda: self.service.reject_segment(segment_id), self._txt("rejecting", TEXT_REJECTING))
 
     def _manual_refresh(self) -> None:
         self._refresh_once()
@@ -292,14 +361,15 @@ class DesktopGui:
         try:
             status = self.service.status()
             mode = status.get("mode")
-            running = TEXT_RUNNING if status.get("running") else TEXT_STOPPED
+            running = self._txt("running", TEXT_RUNNING) if status.get("running") else self._txt("stopped", TEXT_STOPPED)
             pending = status.get("pending_count", 0)
-            self.status_var.set(f"{running} / {mode} / {TEXT_PENDING} {pending}")
+            pending_label = self._txt("pending", TEXT_PENDING)
+            self.status_var.set(f"{running} / {mode} / {pending_label} {pending}")
             self.window_var.set(str(status.get("live_captions_window") or "-"))
             if not self._action_running:
                 self.error_var.set(str(status.get("last_error") or "-"))
             self.caption_preview.configure(text=str(status.get("current_caption") or "-"))
-            self.mode_button.configure(text=BTN_AUTO_MODE if mode == "auto" else BTN_CONFIRM_MODE)
+            self.mode_button.configure(text=self._txt("auto_mode", BTN_AUTO_MODE) if mode == "auto" else self._txt("confirm_mode", BTN_CONFIRM_MODE))
 
             self._clear_cards()
             self.segment_ids = []
@@ -351,7 +421,7 @@ class DesktopGui:
     def _add_empty_card(self) -> None:
         label = self.tk.Label(
             self.cards_frame,
-            text=TEXT_EMPTY,
+            text=self._txt("empty", TEXT_EMPTY),
             anchor="w",
             justify="left",
             padx=8,
@@ -380,10 +450,10 @@ class DesktopGui:
 
         prefix = self.tk.Label(header, text=f"{index}.", anchor="w")
         prefix.grid(row=0, column=0, sticky="w")
-        state_text = _segment_state_text(state)
+        state_text = _segment_state_text(state, self._language)
         state_color = "#b00020" if is_current_clipboard else "#666666"
         if is_current_clipboard:
-            state_text = TEXT_CURRENT_CLIPBOARD
+            state_text = self._txt("current_clipboard", TEXT_CURRENT_CLIPBOARD)
         state_label = self.tk.Label(header, text=state_text, fg=state_color, anchor="e")
         state_label.grid(row=0, column=1, sticky="e")
 
@@ -409,14 +479,14 @@ class DesktopGui:
 
         send_button = self.tk.Button(
             card,
-            text=BTN_SEND,
+            text=self._txt("send", BTN_SEND),
             width=10,
             command=lambda value=segment_id: self._approve(value),
         )
         send_button.grid(row=3, column=0, sticky="e", padx=(0, 8))
         reject_button = self.tk.Button(
             card,
-            text=BTN_REJECT,
+            text=self._txt("reject", BTN_REJECT),
             width=10,
             command=lambda value=segment_id: self._reject(value),
         )
@@ -446,14 +516,14 @@ class DesktopGui:
         self.caption_preview.configure(wraplength=max(width - 24, 360))
 
 
-def _segment_state_text(state: str) -> str:
+def _segment_state_text(state: str, language: str = "zh") -> str:
     if state == "copied":
-        return TEXT_COPIED
+        return EN_TEXT["copied"] if language == "en" else TEXT_COPIED
     if state == "rejected":
-        return TEXT_REJECTED
+        return EN_TEXT["rejected"] if language == "en" else TEXT_REJECTED
     if state == "error":
-        return TEXT_ERROR
-    return TEXT_PENDING
+        return EN_TEXT["copy_error"] if language == "en" else TEXT_ERROR
+    return EN_TEXT["pending"] if language == "en" else TEXT_PENDING
 
 
 def _stabilize_windows_ui_scaling() -> None:
